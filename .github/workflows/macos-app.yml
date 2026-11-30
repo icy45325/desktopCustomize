@@ -17,7 +17,7 @@ jobs:
       run:
         working-directory: chat-demo-qt
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # 官方 Qt（通用二进制），比 Homebrew 的 Qt 更适合分发
       - name: Install Qt
@@ -55,7 +55,8 @@ jobs:
           lipo -archs dist/ChatDemo.app/Contents/MacOS/ChatDemo
           codesign --verify --deep --strict dist/ChatDemo.app && echo "codesign OK"
           # .app 里不应再引用 Qt 安装目录（否则拷到别的 Mac 上打不开）
-          if otool -L dist/ChatDemo.app/Contents/MacOS/ChatDemo | grep -v "@rpath\|@executable_path\|/usr/lib\|/System" | tail -n +2 | grep .; then
+          # 通用二进制每个架构各有一行标题，只检查以缩进开头的依赖行
+          if otool -L dist/ChatDemo.app/Contents/MacOS/ChatDemo | grep -E "^[[:space:]]" | grep -vE "@rpath|@executable_path|/usr/lib|/System"; then
             echo "::error::executable links to libraries outside the bundle"; exit 1
           fi
           du -sh dist/*

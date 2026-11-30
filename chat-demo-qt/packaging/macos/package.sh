@@ -72,6 +72,9 @@ if [[ ! -d "$QML_DIR/QtQuick/Controls/Basic" && -d "$QT_PREFIX/qml/QtQuick/Contr
     "$MACDEPLOYQT" "$APP" -qmldir="$ROOT/qml" -always-overwrite -verbose=0
 fi
 
+# 用不到的插件：数据库驱动（macdeployqt 会顺带拷进来，还依赖本机没有的 ODBC / PostgreSQL 客户端库）
+rm -rf "$APP/Contents/PlugIns/sqldrivers"
+
 # 4. 签名（ad-hoc 签名在 Apple 芯片上是运行的必要条件；改动 .app 后必须重签）
 IDENTITY="${SIGN_IDENTITY:--}"
 echo "==> codesign ($IDENTITY)"
@@ -112,4 +115,4 @@ echo "完成："
 ls -lh "$DIST"
 echo
 echo "双击 dist/ChatDemo.app 运行，或打开 .dmg 把 ChatDemo 拖到「应用程序」。"
-echo "从网上下载的未公证 App 首次打开：右键 → 打开（或 系统设置 → 隐私与安全性 → 仍要打开）。"
+echo "发给别人时：未公证的 App 首次打开需放行一次（macOS 14 及更早：右键 → 打开；macOS 15 起：系统设置 → 隐私与安全性 → 仍要打开）。"
