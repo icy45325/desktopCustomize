@@ -1,0 +1,69 @@
+# 在 macOS 上构建 chat-demo-qt，跑自测，打包成可双击运行的 ChatDemo.app（Apple 芯片 + Intel 通用），
+# 产物（.dmg / .zip）在 Actions 运行页面的 Artifacts 里下载。
+name: macOS app
+
+on:
+  push:
+    paths:
+      - "chat-demo-qt/**"
+      - ".github/workflows/macos-app.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: chat-demo-qt
+    steps:
+      - uses: actions/checkout@v4
+
+      # 官方 Qt（通用二进制），比 Homebrew 的 Qt 更适合分发
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.7.3"
+          host: mac
+          target: desktop
+          arch: clang_64
+          cache: true
+
+      - name: Build (Release, universal)
+        run: |
+          cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          cmake --build build-release -j "$(sysctl -n hw.ncpu)"
+
+      - name: Self tests (offscreen)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          BIN=build-release/bin/ChatDemo.app/Contents/MacOS/ChatDemo
+          D=$(mktemp -d)
+          CHATDEMO_DATA_DIR=$D "$BIN" --selftest > chat1.log 2>&1;          tail -3 chat1.log; grep -q "SELFTEST OK" chat1.log
+          CHATDEMO_DATA_DIR=$D "$BIN" --selftest --phase2 > chat2.log 2>&1; tail -3 chat2.log; grep -q "SELFTEST OK" chat2.log
+          CHATDEMO_DATA_DIR=$(mktemp -d) "$BIN" --selftest --calendar > cal.log 2>&1; grep -E "FAIL|SELFTEST" cal.log; grep -q "SELFTEST OK" cal.log
+
+      - name: Package .app / .dmg
+        env:
+          QT_PREFIX: ${{ env.QT_ROOT_DIR }}
+          ARCHS: "arm64;x86_64"
+        run: ./packaging/macos/package.sh
+
+      - name: Check bundle
+        run: |
+          lipo -archs dist/ChatDemo.app/Contents/MacOS/ChatDemo
+          codesign --verify --deep --strict dist/ChatDemo.app && echo "codesign OK"
+          # .app 里不应再引用 Qt 安装目录（否则拷到别的 Mac 上打不开）
+          if otool -L dist/ChatDemo.app/Contents/MacOS/ChatDemo | grep -v "@rpath\|@executable_path\|/usr/lib\|/System" | tail -n +2 | grep .; then
+            echo "::error::executable links to libraries outside the bundle"; exit 1
+          fi
+          du -sh dist/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChatDemo-macOS
+          path: |
+            chat-demo-qt/dist/*.dmg
+            chat-demo-qt/dist/*.zip
+          if-no-files-found: error
