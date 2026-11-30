@@ -10,15 +10,18 @@ cmake -B build -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"
 cmake --build build -j
 ```
 
+只想直接用：`./packaging/macos/package.sh` 打包后双击 `dist/ChatDemo.app`（或从 GitHub Actions 的 Artifacts 下载 .dmg）。
+
 Windows / Linux：用 Qt 在线安装器装 6.4+（勾选 Qt Quick、Qt Quick Controls、Qt 5 Compat 不需要），`-DCMAKE_PREFIX_PATH` 指向 `Qt/6.x/<kit>`。
 
 ## 1. 自动化（先跑，2 分钟）
 
 ```bash
+BIN=build/bin/ChatDemo.app/Contents/MacOS/ChatDemo   # macOS；Linux / Windows 为 build/bin/ChatDemo
 export QT_QPA_PLATFORM=offscreen CHATDEMO_DATA_DIR=$(mktemp -d)
-./build/bin/ChatDemo --selftest             # 期望末行 SELFTEST OK (0 failed)
-./build/bin/ChatDemo --selftest --phase2    # 期望 SELFTEST OK，验证重启恢复
-./build/bin/ChatDemo --selftest --calendar  # 期望 SELFTEST OK，日历模块（数据目录需是全新的）
+$BIN --selftest             # 期望末行 SELFTEST OK (0 failed)
+$BIN --selftest --phase2    # 期望 SELFTEST OK，验证重启恢复
+CHATDEMO_DATA_DIR=$(mktemp -d) $BIN --selftest --calendar  # 期望 SELFTEST OK，日历模块（数据目录需是全新的）
 unset QT_QPA_PLATFORM CHATDEMO_DATA_DIR
 ```
 
@@ -26,7 +29,7 @@ unset QT_QPA_PLATFORM CHATDEMO_DATA_DIR
 
 ## 2. 手动（真机，约 15 分钟）
 
-启动：`./build/bin/ChatDemo`（macOS 上也可 `open build/bin/ChatDemo.app` 若有）。MockServer 每 3～8 秒随机推一条消息，等它来就行。
+启动：macOS 上 `open build/bin/ChatDemo.app`（或双击打包好的 `dist/ChatDemo.app`），Linux / Windows 上 `./build/bin/ChatDemo`。MockServer 每 3～8 秒随机推一条消息，等它来就行。
 
 | # | 操作 | 预期 | ✔ |
 |---|---|---|---|
@@ -99,6 +102,16 @@ unset QT_QPA_PLATFORM CHATDEMO_DATA_DIR
 | H5 | 打开「显示回历日期」，回历调整改为 +1 / −1 | 月视图格子右上角、周视图表头的回历日期和伊斯兰节日随之移动一天 | |
 | H6 | 侧栏右键「阿联酋公共假日」→ 移除 | 日历消失，设置里对应开关变为关闭 | |
 | H7 | 切到 English | 节日名称、回历月份（Jumada II…）、设置项为英文 | |
+
+## 2f. 打包的 App（约 3 分钟）
+
+| # | 操作 | 预期 | ✔ |
+|---|---|---|---|
+| A1 | `./packaging/macos/package.sh` | 末尾「冒烟测试 通过」，`dist/` 下有 .app / .dmg / .zip | |
+| A2 | 双击 `dist/ChatDemo.app` | 直接打开；Dock 里是新图标；菜单栏 App 名为 ChatDemo | |
+| A3 | 打开 .dmg，把 ChatDemo 拖到「应用程序」，从启动台打开 | 正常运行；数据（草稿、日历）与开发版共用同一数据目录 | |
+| A4 | 把 .zip 发到另一台没装 Qt 的 Mac，解压后打开 | 能运行（首次需按 README 放行未公证的 App） | |
+| A5 | App 内收到消息 / 日历提醒 | 系统通知正常；⌘Q 退出后重开布局恢复 | |
 
 ## 3. 已知与预期不一致（不算 bug）
 

@@ -12,8 +12,32 @@ Homebrew 的 `qt` 和 Qt 官方安装器都自带；Ubuntu 需要 `qt6-tools-dev
 cd chat-demo-qt
 cmake -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.x/macos   # 系统包安装的 Qt 可省略
 cmake --build build -j
-./build/bin/ChatDemo
+open build/bin/ChatDemo.app          # macOS（构建产物是 .app）
+./build/bin/ChatDemo                 # Linux / Windows
 ```
+
+### 打包成可双击打开的 macOS App
+
+```bash
+cd chat-demo-qt
+./packaging/macos/package.sh        # 默认用 Homebrew 的 qt；官方安装器的 Qt：QT_PREFIX=~/Qt/6.7.3/macos ./packaging/macos/package.sh
+```
+
+产物在 `dist/`：
+
+- `ChatDemo.app`：双击运行，已内置 Qt（拷到别的 Mac 上不用装 Qt）；
+- `ChatDemo-1.0.0-macOS.dmg`：打开后把 ChatDemo 拖进「应用程序」；
+- `ChatDemo-1.0.0-macOS.zip`：方便发给别人。
+
+脚本做的事：Release 构建 → `macdeployqt` 打入 Qt 框架 / 插件 / QML 模块 → 签名（默认 ad-hoc；设置 `SIGN_IDENTITY="Developer ID Application: …"` 用开发者证书）→ 用打包好的 App 跑一次 `--smoke` 冒烟测试（会闪一下窗口，`SKIP_SMOKE=1` 跳过）→ 生成 .dmg / .zip。
+用官方安装器的 Qt 会构建 Apple 芯片 + Intel 通用版；Homebrew 的 Qt 只有本机架构。
+
+不想本机装 Qt：推送后 GitHub Actions（`.github/workflows/macos-app.yml`）会在 macOS 上构建、跑自测、打包，在该次运行页面的 **Artifacts** 里下载 `ChatDemo-macOS`（通用版 .dmg / .zip）。
+
+**首次打开提示「无法验证开发者」**：这是未经 Apple 公证的 App 的正常提示（从网上 / 聊天工具下载的才会有，本机打包的不会）。只需处理一次：macOS 14 及更早，在 App 上**右键 → 打开 → 打开**；macOS 15 起，先双击一次，再到**系统设置 → 隐私与安全性**，在页面下方点**仍要打开**。也可以在终端执行 `xattr -dr com.apple.quarantine /Applications/ChatDemo.app` 后直接双击。
+要让别人无提示打开，需要 Apple 开发者账号签名并公证（`SIGN_IDENTITY` + `xcrun notarytool`）。
+
+App 图标由 `packaging/macos/make_icon.py` 生成（`AppIcon.png` / `AppIcon.icns`），改图标后重新运行它即可。
 
 | 快捷键（Qt 在 macOS 上自动把 Ctrl 映射为 ⌘） | 作用域 | 行为 |
 |---|---|---|
@@ -152,6 +176,7 @@ QML 与 C++ 之间日期一律用 `yyyy-MM-dd` 字符串或毫秒时间戳传递
 
 ```bash
 export QT_QPA_PLATFORM=offscreen CHATDEMO_DATA_DIR=$(mktemp -d)
+# macOS 上可执行文件在 .app 里：BIN=build/bin/ChatDemo.app/Contents/MacOS/ChatDemo；Linux：BIN=build/bin/ChatDemo
 ./build/bin/ChatDemo --selftest            # phase 1：草稿/光标迁移、输入法延迟、单实例、租约、未读+通知、合并、关闭
 ./build/bin/ChatDemo --selftest --phase2   # phase 2：重启后恢复独立窗口与草稿
 ./build/bin/ChatDemo --selftest --perf     # 性能：切模块 / 切视图 / 数据变化耗时
