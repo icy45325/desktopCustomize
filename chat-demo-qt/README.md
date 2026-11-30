@@ -20,7 +20,7 @@ open build/bin/ChatDemo.app          # macOS（构建产物是 .app）
 
 ```bash
 cd chat-demo-qt
-./packaging/macos/package.sh        # 默认用 Homebrew 的 qt；官方安装器的 Qt：QT_PREFIX=~/Qt/6.7.3/macos ./packaging/macos/package.sh
+./packaging/macos/package.sh        # 默认用 Homebrew 的 qt；官方安装器的 Qt：QT_PREFIX=~/Qt/6.9.3/macos ./packaging/macos/package.sh
 ```
 
 产物在 `dist/`：

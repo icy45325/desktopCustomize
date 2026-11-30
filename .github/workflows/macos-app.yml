@@ -23,7 +23,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.7.3"
+          version: "6.9.*"     # 6.7 链接时引用了新版 Xcode SDK 里已删除的 AGL 框架
           host: mac
           target: desktop
           arch: clang_64
